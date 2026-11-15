@@ -17,6 +17,19 @@ EXTENSIONS ?= \
 	ghcr.io/siderolabs/iscsi-tools:v0.2.0@sha256:584e1d106e424d3e17ddd43bddf892b386748f10d11a9fd024a358f0d42c0a2e
 EXTENSION_ARGS = $(foreach ext,$(EXTENSIONS),--system-extension-image=$(ext))
 
+# Lines appended to the overlay's config.txt in the disk image. Read from the
+# environment by the shell ($$CONFIG_TXT) so multi-line values survive.
+CONFIG_TXT ?=
+export CONFIG_TXT
+# Extra kernel args baked into the disk image only (not the pushed installer).
+EXTRA_KERNEL_ARGS ?=
+EXTRA_KERNEL = $(foreach arg,$(EXTRA_KERNEL_ARGS),--extra-kernel-arg='$(arg)')
+
+# macOS: the sub-builds call GNU sed syntax; put Homebrew's gnu-sed first.
+ifeq ($(shell uname -s),Darwin)
+export PATH := $(shell brew --prefix gnu-sed)/libexec/gnubin:$(PATH)
+endif
+
 PKG_REPOSITORY = https://github.com/siderolabs/pkgs.git
 TALOS_REPOSITORY = https://github.com/siderolabs/talos.git
 SBCOVERLAY_REPOSITORY = https://github.com/talos-rpi5/sbc-raspberrypi5.git
@@ -124,7 +137,9 @@ installer:
 			--base-installer-image="$(REGISTRY)/$(REGISTRY_USERNAME)/installer:$(TALOS_TAG)" \
 			--overlay-name="rpi5" \
 			--overlay-image="$(REGISTRY)/$(REGISTRY_USERNAME)/sbc-raspberrypi5:$(SBCOVERLAY_TAG)" \
-			$(EXTENSION_ARGS)
+			--overlay-option="configTxtAppend=$$CONFIG_TXT" \
+			$(EXTENSION_ARGS) \
+			$(EXTRA_KERNEL)
 
 
 
