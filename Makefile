@@ -87,7 +87,29 @@ patches-talos:
 	cd "$(CHECKOUTS_DIRECTORY)/talos" && \
 		git am $(sort $(wildcard $(PATCHES_DIRECTORY)/siderolabs/talos/*.patch))
 
-patches: patches-pkgs patches-talos
+# Small fixups applied with sed instead of patch files (idempotent):
+# - Talos hard-codes the kernel release its modprobe and KernelModuleStatus
+#   controller look up modules under (Sidero's kernel version). The RPi kernel
+#   differs, so set it to the release this build's kernel reports (uname -r).
+# - The u-boot preboot runs "nvme scan", which makes an NVMe disk grub's hd0.
+#   Talos's grub prefix is (hd0,gpt3)/grub, so a node booting from SD with an
+#   NVMe attached stops at a grub prompt. Drop the scan; mmc boots first anyway.
+KERNEL_RELEASE ?= 6.18.60-talos
+UBOOT_PREBOOT ?= pci enum; usb start;
+
+.PHONY: patches-fixups
+patches-fixups:
+	sed -i 's/DefaultKernelVersion = "[^"]*"/DefaultKernelVersion = "$(KERNEL_RELEASE)"/' \
+		"$(CHECKOUTS_DIRECTORY)/talos/pkg/machinery/constants/constants.go"
+	grep -q 'DefaultKernelVersion = "$(KERNEL_RELEASE)"' \
+		"$(CHECKOUTS_DIRECTORY)/talos/pkg/machinery/constants/constants.go"
+	grep -q -- '--set-str PREBOOT' "$(CHECKOUTS_DIRECTORY)/sbc-raspberrypi5/artifacts/u-boot/pkg.yaml" || \
+		sed -i 's/--disable TOOLS_MKEFICAPSULE$$/& --set-str PREBOOT "$(UBOOT_PREBOOT)"/' \
+			"$(CHECKOUTS_DIRECTORY)/sbc-raspberrypi5/artifacts/u-boot/pkg.yaml"
+	grep -q -- '--set-str PREBOOT "$(UBOOT_PREBOOT)"' \
+		"$(CHECKOUTS_DIRECTORY)/sbc-raspberrypi5/artifacts/u-boot/pkg.yaml"
+
+patches: patches-pkgs patches-talos patches-fixups
 
 
 
