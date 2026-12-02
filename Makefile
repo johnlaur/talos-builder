@@ -94,7 +94,7 @@ patches-talos:
 # - The u-boot preboot runs "nvme scan", which makes an NVMe disk grub's hd0.
 #   Talos's grub prefix is (hd0,gpt3)/grub, so a node booting from SD with an
 #   NVMe attached stops at a grub prompt. Drop the scan; mmc boots first anyway.
-KERNEL_RELEASE ?= 6.18.60-talos
+KERNEL_RELEASE ?= 6.18.65-talos
 UBOOT_PREBOOT ?= pci enum; usb start;
 
 .PHONY: patches-fixups
