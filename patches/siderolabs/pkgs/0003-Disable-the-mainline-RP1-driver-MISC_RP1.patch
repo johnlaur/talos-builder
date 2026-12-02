@@ -1,0 +1,35 @@
+From 855b3da5915ae852ffade32f716fa2fc29b40dd5 Mon Sep 17 00:00:00 2001
+From: talos-builder <noreply@localhost>
+Date: Tue, 1 Dec 2026 12:11:09 -0600
+Subject: [PATCH] Disable the mainline RP1 driver (MISC_RP1)
+
+The Raspberry Pi kernel uses its own RP1 driver (MFD_RP1), and its
+bcm2712_defconfig leaves MISC_RP1 off. With both built in, rp1_pci
+probes first and fails with -22 before MFD_RP1 takes over.
+
+Since "misc: rp1: clear chained IRQ handlers on teardown"
+(stable_20261127), that failure path can ack the MSI-X interrupts
+through the BCM2712 MIP chip, which has no irq_ack callback. A Pi 5
+with both drivers reset right after "rp1_pci: enabling device".
+
+PINCTRL_RP1 and COMMON_CLK_RP1 also accept MFD_RP1, so they stay on.
+---
+ kernel/build/config-arm64 | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/kernel/build/config-arm64 b/kernel/build/config-arm64
+index 5122c46..2a57fc0 100644
+--- a/kernel/build/config-arm64
++++ b/kernel/build/config-arm64
+@@ -2557,7 +2557,7 @@ CONFIG_EEPROM_93CX6=y
+ # CONFIG_GP_PCI1XXXX is not set
+ # CONFIG_KEBA_CP500 is not set
+ # CONFIG_AMD_SBRMI_I2C is not set
+-CONFIG_MISC_RP1=y
++# CONFIG_MISC_RP1 is not set
+ # end of Misc devices
+ 
+ #
+-- 
+2.50.1 (Apple Git-155)
+
